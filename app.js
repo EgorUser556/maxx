@@ -1,13 +1,10 @@
-'use strict';
-// Ссылка на Mini App из @BotFather (см. README)
-const BOT_LINK = 'https://t.me/YOUR_BOT/APP_NAME';
+const BOT_LINK = 'https://t.me/max9215_bot/FlowerAnim';
 
 const tg = window.Telegram?.WebApp;
 const inTg = !!tg && tg.platform !== 'unknown';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), canvas = $('flower'), ctx = canvas.getContext('2d');
 
-/* ---------- фраза ---------- */
 const clip = s => Array.from(s.trim()).slice(0, 30).join('');
 const encode = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -25,7 +22,6 @@ const WORD = Array.from(phrase + ' ');
 const chars = [...new Set(WORD)];
 const wordIdx = WORD.map(c => chars.indexOf(c));
 
-/* ---------- математика ---------- */
 const T = 15, TAU = Math.PI * 2, LEVELS = 24, PITCH = 0.8, D = 3.2;
 const LAYERS = [[3, .30], [4, .42], [5, .55], [5, .67], [6, .80], [6, .90]];
 const clamp = x => Math.max(0, Math.min(1, x));
@@ -38,7 +34,6 @@ const PALETTE = Array.from({ length: LEVELS }, (_, i) => {
   return a.map((v, j) => Math.round(mix(v, b[j], k)));
 });
 
-/* ---------- буферы и глифы ---------- */
 let W, H, dpr, cw, ch, cols, rows, scale, zbuf, lvbuf, atlas, glow, small, glowData, particles;
 let cellCss = 6;
 const glowCtx = () => glow.getContext('2d');
@@ -66,7 +61,6 @@ function resize() {
   particles = null;
 }
 
-/* ---------- цветок ---------- */
 const cp = Math.cos(PITCH), sp = Math.sin(PITCH);
 function build(t) {
   zbuf.fill(-1e9); lvbuf.fill(0);
@@ -157,7 +151,6 @@ function drawSparks(t, alpha) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
-/* ---------- кадр ---------- */
 function draw(t) {
   ctx.clearRect(0, 0, W, H);
   if (t < .7) { particles = null; return; }
@@ -198,7 +191,6 @@ function draw(t) {
   ctx.globalAlpha = 1;
 }
 
-/* ---------- редактор кода ---------- */
 const SOURCE = `from math import sin, cos, pi
 WORD = "для тебя "
 LAYERS = [(3, .30), (4, .42), (5, .55),
@@ -281,7 +273,6 @@ function scrollCode(t) {
   if (line !== active) { active?.classList.remove('on'); (active = line).classList.add('on'); }
 }
 
-/* ---------- цикл ---------- */
 let time = 0, last = 0, raf = 0, frames = 0, spent = 0;
 function frame(now) {
   const dt = last ? (now - last) / 1000 : 0;
@@ -301,7 +292,6 @@ function pause() { cancelAnimationFrame(raf); raf = 0; }
 document.addEventListener('visibilitychange', () => document.hidden ? pause() : play());
 canvas.addEventListener('click', () => { time = 0; particles = null; });
 
-/* ---------- подарить ---------- */
 $('gift').onclick = () => { $('sheet').hidden = false; $('hint').textContent = ''; $('phrase').focus(); };
 $('cancel').onclick = () => { $('sheet').hidden = true; };
 $('send').onclick = async () => {
@@ -319,7 +309,6 @@ $('send').onclick = async () => {
   }
 };
 
-/* ---------- Telegram ---------- */
 if (inTg) {
   tg.ready(); tg.expand();
   if (tg.isVersionAtLeast('6.1')) { tg.setHeaderColor(tg.isVersionAtLeast('6.9') ? '#000000' : 'secondary_bg_color'); tg.setBackgroundColor('#000000'); }
