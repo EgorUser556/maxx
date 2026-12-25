@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>flower</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main id="app">
+  <section id="stage">
+    <canvas id="flower" aria-label="Цветок из букв. Нажмите, чтобы начать заново"></canvas>
+    <button id="gift">Подарить</button>
+  </section>
+  <section id="editor" aria-hidden="true">
+    <header><i></i><i></i><i></i><span>bloom.py — main()</span></header>
+    <div id="view"><div id="code"></div></div>
+  </section>
+</main>
+<div id="sheet" hidden>
+  <div class="box">
+    <label for="phrase">Ваша фраза</label>
+    <input id="phrase" maxlength="30" placeholder="для тебя" autocomplete="off">
+    <p id="hint"></p>
+    <button id="send">Отправить другу</button>
+    <button id="cancel">Отмена</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
