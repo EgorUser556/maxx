@@ -61,25 +61,35 @@ function resize() {
   particles = null;
 }
 
-const cp = Math.cos(PITCH), sp = Math.sin(PITCH);
+let fcx = 0, fcy = 0, fsize = 1, cp = Math.cos(PITCH), sp = Math.sin(PITCH);
 function build(t) {
   zbuf.fill(-1e9); lvbuf.fill(0);
-  const b = ease(clamp((t - .7) / 4.3)), yaw = t * .45;
-  const size = scale * mix(.72, 1, b), cx = W / 2, cy = H * .56;
+  const b = ease(clamp((t - .7) / 4.3));
+  // покачивание: вращение с ускорением, наклон и смещение
+  const yaw = t * .55 + Math.sin(t * .9) * .35;
+  const pitch = PITCH + Math.sin(t * .7) * .14 * b;
+  cp = Math.cos(pitch); sp = Math.sin(pitch);
+  const breath = 1 + Math.sin(t * 2.4) * .035 * b;
+  const size = scale * mix(.6, 1, b) * breath;
+  const cx = W / 2 + Math.sin(t * .8) * W * .025 * b, cy = H * .56 + Math.cos(t * 1.1) * H * .012 * b;
+  fcx = cx; fcy = cy; fsize = size;
   LAYERS.forEach(([k, len], layer) => {
-    const tilt = mix(.06, .30 + layer * .21, b);
-    const curl = mix(-.3, mix(-.75, .55, layer / 5), b);
-    const cup = mix(.6, .3, b);
+    const open = clamp(b * 1.15 - layer * .03);
+    const baseTilt = mix(.06, .30 + layer * .21, open) + Math.sin(t * 1.6 - layer * .7) * .06 * b;
+    const curl = mix(-.3, mix(-.75, .55, layer / 5), open);
+    const cup = mix(.6, .3, open);
     const nu = Math.ceil(len * size * 1.3 / ch * 2.2);
     const nv = Math.ceil(len * size * 1.3 / cw * 1.8);
-    let r = .015 + layer * .01, h = -layer * .025;
-    const profile = [];
-    for (let i = 0; i <= nu; i++) {
-      const u = i / nu, a = tilt + curl * u * u, sa = Math.sin(a), ca = Math.cos(a);
-      profile.push([r, h, sa, ca, len * Math.pow(Math.max(0, Math.sin(Math.PI * u)), .75) / 2]);
-      r += sa * len / nu; h += ca * len / nu;
-    }
     for (let p = 0; p < k; p++) {
+      // каждый лепесток колышется со своей фазой
+      const tilt = baseTilt + Math.sin(t * 3.1 + p * 1.9 + layer * 1.3) * .05 * b;
+      let r = .015 + layer * .01, h = -layer * .025;
+      const profile = [];
+      for (let i = 0; i <= nu; i++) {
+        const u = i / nu, a = tilt + curl * u * u, sa = Math.sin(a), ca = Math.cos(a);
+        profile.push([r, h, sa, ca, len * Math.pow(Math.max(0, Math.sin(Math.PI * u)), .75) / 2]);
+        r += sa * len / nu; h += ca * len / nu;
+      }
       const phi = TAU * p / k + layer * .07 + yaw, c = Math.cos(phi), s = Math.sin(phi);
       for (const [pr, ph, sa, ca, half] of profile) {
         for (let j = 0; j <= nv; j++) {
@@ -142,8 +152,8 @@ function drawSparks(t, alpha) {
   for (let i = 0; i < 7; i++) {
     const a = i * TAU / 6 + t * .45, r = i === 6 ? 0 : .075;
     const x = Math.cos(a) * r, y = .22 + (i % 2) * .03, z = Math.sin(a) * r;
-    const zv = y * sp + z * cp, q = scale * D / (D - zv);
-    const px = W / 2 + x * q, py = H * .56 - (y * cp - z * sp) * q;
+    const zv = y * sp + z * cp, q = fsize * D / (D - zv);
+    const px = fcx + x * q, py = fcy - (y * cp - z * sp) * q;
     const d = scale * (.09 + .015 * Math.sin(t * 4 + i * 2));
     ctx.globalAlpha = alpha;
     ctx.drawImage(spark, px - d / 2, py - d / 2, d, d);
@@ -191,94 +201,12 @@ function draw(t) {
   ctx.globalAlpha = 1;
 }
 
-const SOURCE = `from math import sin, cos, pi
-WORD = "для тебя "
-LAYERS = [(3, .30), (4, .42), (5, .55),
-          (5, .67), (6, .80), (6, .90)]
-
-def petal(u, v, layer, bloom):
-    # ширина и наклон лепестка
-    length = LAYERS[layer][1]
-    width = length * sin(pi * u) ** 0.75
-    tilt = mix(0.06, 0.30 + layer * 0.21, ease(bloom))
-    bend = tilt + curl(layer, bloom) * u * u
-    x = length * u * sin(bend)
-    y = length * u * cos(bend)
-    z = v * width / 2
-    return x, y, z
-
-def shade(normal, light=(-0.45, -0.70, 0.55)):
-    diffuse = max(0, dot(normal, light))
-    rim = (1 - abs(normal.y)) ** 2
-    return 0.10 + 0.78 * diffuse + 0.35 * rim
-
-def render(t, bloom):
-    yaw = t * 0.45
-    zbuffer.clear()
-    for layer, (k, length) in enumerate(LAYERS):
-        for i in range(k):
-            phi = 2 * pi * i / k + layer * 0.07
-            for u, v in surface():
-                p = petal(u, v, layer, bloom)
-                p = project(rotate(p, phi + yaw))
-                if zbuffer.test(p):
-                    glyph = WORD[(p.x + p.y * 3) % len(WORD)]
-                    draw(glyph, shade(p.normal))
-
-def dissolve(particles, t):
-    for p in particles:
-        p.x += p.speed * t * t
-        p.y += sin(t * 4 + p.phase) * p.amp
-        p.alpha -= t / p.life
-        if p.alpha > 0:
-            draw(p.glyph, p.alpha)
-
-def main():
-    while True:
-        t = clock() % 15
-        bloom = clamp((t - 0.7) / 4.3)
-        if t < 10.6:
-            render(t, bloom)
-        else:
-            dissolve(snapshot(), t - 10.6)
-
-main()`.split('\n');
-
-const TOKEN = /(#.*)|("[^"]*")|\b(from|import|def|return|for|in|if|else|while|True)\b|\b(\d+(?:\.\d+)?|\.\d+)\b|([A-Za-z_]\w*)(?=\()/g;
-const CLS = ['c', 's', 'k', 'n', 'f'];
-const span = (text, cls) => Object.assign(document.createElement('span'), { textContent: text, className: cls });
-const lines = SOURCE.map((src, i) => {
-  if (i === 1) src = `WORD = ${JSON.stringify(phrase + ' ')}`;
-  const el = span('', 'line');
-  el.append(span(i + 1, 'ln'));
-  let last = 0;
-  for (const m of src.matchAll(TOKEN)) {
-    el.append(src.slice(last, m.index), span(m[0], CLS[m.slice(1).findIndex(x => x !== undefined)]));
-    last = m.index + m[0].length;
-  }
-  el.append(src.slice(last));
-  $('code').append(el);
-  return el;
-});
-const at = name => SOURCE.findIndex(s => s.startsWith('def ' + name));
-const KEYS = [[0, 0], [.7, at('petal')], [5, at('render')], [10.6, at('dissolve')], [T, SOURCE.length - 1]];
-let active;
-function scrollCode(t) {
-  const i = KEYS.findIndex(k => k[0] > t);
-  const [t0, a] = KEYS[i - 1], [t1, b] = KEYS[i];
-  const pos = mix(a, b, (t - t0) / (t1 - t0));
-  const offset = Math.max(0, pos * 17 - $('view').clientHeight * .45);
-  $('code').style.transform = `translate3d(0,${-offset}px,0)`;
-  const line = lines[Math.floor(pos)];
-  if (line !== active) { active?.classList.remove('on'); (active = line).classList.add('on'); }
-}
-
 let time = 0, last = 0, raf = 0, frames = 0, spent = 0;
 function frame(now) {
   const dt = last ? (now - last) / 1000 : 0;
   last = now;
   time = (time + Math.min(dt, .1)) % T;
-  draw(time); scrollCode(time);
+  draw(time);
   // слабое устройство: укрупняем сетку
   if (time > 2 && time < 10) { spent += dt; frames++; }
   if (frames === 90) {
